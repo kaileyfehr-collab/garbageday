@@ -2,178 +2,108 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Garbage Day Check</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Recycling Check</title>
   <style>
-    :root {
-      --bg: #0b0f19;
-      --card: #121a2b;
-      --text: #e9eefc;
-      --muted: rgba(233,238,252,.75);
-      --accent: #6aa6ff;
-      --paper: #ffd86a;
-      --plastic: #6affb0;
-    }
-    * { box-sizing: border-box; }
+    :root { color-scheme: light dark; }
     body {
-      margin: 0;
       font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
-      background: radial-gradient(800px 500px at 20% 10%, rgba(106,166,255,.25), transparent),
-                  radial-gradient(900px 600px at 90% 40%, rgba(106,255,176,.18), transparent),
-                  var(--bg);
-      color: var(--text);
+      margin: 0;
+      padding: 24px;
       display: grid;
       place-items: center;
       min-height: 100vh;
-      padding: 16px;
-    }
-    .wrap { width: 100%; max-width: 520px; }
-    .title {
-      font-size: 26px;
-      font-weight: 800;
-      letter-spacing: .2px;
-      margin: 0 0 12px 0;
+      background: #0b0b0c;
+      color: #fff;
     }
     .card {
-      background: linear-gradient(180deg, rgba(18,26,43,.92), rgba(18,26,43,.72));
-      border: 1px solid rgba(255,255,255,.08);
+      width: min(520px, 92vw);
       border-radius: 18px;
-      padding: 18px;
-      box-shadow: 0 18px 50px rgba(0,0,0,.45);
+      padding: 22px;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.12);
+      box-shadow: 0 10px 30px rgba(0,0,0,0.35);
+    }
+    h1 {
+      margin: 0 0 10px 0;
+      font-size: 26px;
+      letter-spacing: 0.2px;
     }
     .date {
-      font-size: 16px;
-      color: var(--muted);
-      margin: 0 0 12px 0;
+      opacity: 0.85;
+      margin-bottom: 18px;
+      font-size: 15px;
     }
     .label {
-      font-size: 18px;
-      margin: 0 0 10px 0;
-      color: var(--muted);
+      opacity: 0.85;
+      font-size: 16px;
+      margin-bottom: 10px;
     }
-    .big {
+    .type {
       font-size: 34px;
-      font-weight: 900;
-      margin: 0;
-      display: inline-flex;
-      align-items: center;
-      gap: 10px;
-      padding: 10px 14px;
-      border-radius: 14px;
-      border: 1px solid rgba(255,255,255,.10);
-      background: rgba(255,255,255,.05);
+      font-weight: 750;
+      padding: 16px 16px;
+      border-radius: 16px;
+      text-align: center;
+      border: 1px solid rgba(255,255,255,0.14);
+      background: rgba(255,255,255,0.08);
     }
-    .dot {
-      width: 14px;
-      height: 14px;
-      border-radius: 999px;
-      display: inline-block;
-      box-shadow: 0 0 0 6px rgba(255,255,255,.04);
-    }
+    .paper { outline: 3px solid rgba(80, 170, 255, 0.65); }
+    .plastic { outline: 3px solid rgba(0, 220, 180, 0.65); }
     .hint {
       margin-top: 14px;
-      font-size: 14px;
-      color: var(--muted);
-      line-height: 1.35;
-    }
-    .pill {
-      display: inline-block;
-      margin-top: 10px;
-      padding: 8px 10px;
-      border-radius: 999px;
+      opacity: 0.75;
       font-size: 13px;
-      color: rgba(233,238,252,.85);
-      border: 1px solid rgba(255,255,255,.10);
-      background: rgba(255,255,255,.05);
+      line-height: 1.35;
     }
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <h1 class="title">Garbage Day Check</h1>
+  <div class="card">
+    <h1>Recycling Check</h1>
+    <div class="date" id="todayDate"></div>
 
-    <div class="card">
-      <p class="date" id="todayText">Today is …</p>
+    <div class="label">This week is:</div>
+    <div class="type" id="weekType">—</div>
 
-      <p class="label">This week is:</p>
-      <p class="big" id="weekType">
-        <span class="dot" id="dot"></span>
-        <span id="typeText">…</span>
-      </p>
-
-      <div class="hint" id="extraHint"></div>
-      <div class="pill" id="cycleInfo"></div>
+    <div class="hint">
+      Alternates weekly. Baseline: Thu Jan 1, 2026 = Paper.
     </div>
   </div>
 
   <script>
-    // ✅ Set this to a date that falls in a PAPER week (ideally the Monday of that week).
-    // Format: "YYYY-MM-DD"
-    const ANCHOR_DATE_PAPER_WEEK = "2026-01-05";
-
-    // Paper ↔ Plastic alternates weekly:
-    // Week 0 (anchor week) = PAPER
-    // Week 1 = PLASTIC
-    // Week 2 = PAPER ... etc.
-
+    // Baseline: Thursday, January 1, 2026 is "Paper week"
+    const BASELINE_LOCAL = new Date(2026, 0, 1); // (year, monthIndex, day) => Jan = 0
     const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
-    function parseLocalDate(yyyy_mm_dd) {
-      const [y, m, d] = yyyy_mm_dd.split("-").map(Number);
-      return new Date(y, m - 1, d); // local midnight
-    }
-
-    function startOfWeekMonday(date) {
-      const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-      const day = d.getDay(); // 0=Sun,1=Mon,...6=Sat
-      const diffToMonday = (day === 0 ? -6 : 1 - day);
-      d.setDate(d.getDate() + diffToMonday);
-      return d;
+    function startOfLocalDay(d) {
+      return new Date(d.getFullYear(), d.getMonth(), d.getDate());
     }
 
     function weeksBetween(a, b) {
-      // a and b should already be at local midnight, ideally at Monday start
-      const diffDays = Math.floor((b - a) / MS_PER_DAY);
+      const a0 = startOfLocalDay(a).getTime();
+      const b0 = startOfLocalDay(b).getTime();
+      const diffDays = Math.floor((b0 - a0) / MS_PER_DAY);
       return Math.floor(diffDays / 7);
     }
 
-    function formatDateLong(date) {
-      return date.toLocaleDateString(undefined, {
-        weekday: "long",
-        year: "numeric",
-        month: "long",
-        day: "numeric"
-      });
-    }
-
-    // ---- main
     const today = new Date();
-    const todayMidnight = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+    const weeksDiff = weeksBetween(BASELINE_LOCAL, today);
 
-    const anchor = startOfWeekMonday(parseLocalDate(ANCHOR_DATE_PAPER_WEEK));
-    const thisMonday = startOfWeekMonday(todayMidnight);
+    // Even week offset => Paper, Odd => Plastic
+    const isPaperWeek = (weeksDiff % 2 === 0);
+    const type = isPaperWeek ? "Paper" : "Plastic";
 
-    const w = weeksBetween(anchor, thisMonday);
-    const isPaperWeek = (w % 2 === 0);
+    // Display date
+    const dateStr = today.toLocaleDateString(undefined, {
+      weekday: "long", year: "numeric", month: "long", day: "numeric"
+    });
+    document.getElementById("todayDate").textContent = "Today: " + dateStr;
 
-    const typeText = document.getElementById("typeText");
-    const dot = document.getElementById("dot");
-    const extraHint = document.getElementById("extraHint");
-    const cycleInfo = document.getElementById("cycleInfo");
-
-    document.getElementById("todayText").textContent = `Today is ${formatDateLong(todayMidnight)}.`;
-
-    if (isPaperWeek) {
-      typeText.textContent = "Paper Recycling";
-      dot.style.background = "var(--paper)";
-      extraHint.textContent = "Put out PAPER recycling on Thursday night (with garbage).";
-      cycleInfo.textContent = "Next week: Plastic Recycling";
-    } else {
-      typeText.textContent = "Plastic Recycling";
-      dot.style.background = "var(--plastic)";
-      extraHint.textContent = "Put out PLASTIC recycling on Thursday night (with garbage).";
-      cycleInfo.textContent = "Next week: Paper Recycling";
-    }
+    // Display type
+    const weekTypeEl = document.getElementById("weekType");
+    weekTypeEl.textContent = type;
+    weekTypeEl.classList.add(isPaperWeek ? "paper" : "plastic");
   </script>
 </body>
 </html>
